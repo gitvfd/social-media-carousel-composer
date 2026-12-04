@@ -150,7 +150,7 @@ let TH=null;
 function setTheme(key){const t=THEMES[key];
   if(!t||!t.bg){TH={key:'oecd',surf:COL.mid,fg:COL.white,hl:COL.cyan,light:false,deep:COL.mid,deepFg:COL.white,lsurf:COL.light,lfg:COL.mid,lhl:COL.blue};return;}
   const light=lum(t.bg)>.4;
-  TH={key,surf:t.bg,fg:t.fg,hl:t.hl,light,deep:light?t.fg:t.bg,deepFg:light?COL.white:t.fg,lsurf:t.bg,lfg:t.fg,lhl:t.hl};
+  TH={key,surf:t.bg,fg:t.fg,hl:t.hl,light,deep:t.bg,deepFg:t.fg,lsurf:t.bg,lfg:t.fg,lhl:t.hl};
 }
 let DRY=false;
 
@@ -237,6 +237,7 @@ function gradient(ctx,blockTop,strength){
 
 /* ============ Footer (section 5-6): reserved first, identical geometry in both variants ============ */
 function footer(ctx,R,S,light){
+  light=light||TH.light;                         // light themes: one Light footer on every slide
   const src=(S.o.source||state.source||'').trim();
   if(!src)R.warn('No source set. The footer shows [SOURCE TO BE CONFIRMED] until you add one.');
   const L=layoutText(ctx,src||'[SOURCE TO BE CONFIRMED]',{...T.src,w:750});
@@ -484,7 +485,7 @@ function carouselIssues(){
     const ch=contrast(t.hl,t.bg),cf=contrast(t.fg,t.bg);
     if(ch<3)out.push({l:'warn',m:'Highlight on background contrast is '+ch.toFixed(1)+':1, under the 3:1 minimum for large text.'});
     if(cf<4.5)out.push({l:'warn',m:'Text on background contrast is '+cf.toFixed(1)+':1, under 4.5:1.'});
-    if(TH.light)out.push({l:'info',m:'Light theme: text slides use the Midnight logo file with a light footer; slides with a photo or chart use a '+t.fg+' footer and photo overlay with the white logo.'});}
+    if(TH.light)out.push({l:'info',m:'Light theme: every slide uses the light footer and the Midnight logo file; text over photos is set in '+t.fg+' on a '+t.bg+' gradient.'});}
   const s=state.slides,n=s.length,car=s.filter(x=>x.layout!=='event');
   if(s.some(x=>x.layout==='event')&&n>1)out.push({l:'info',m:'The event image is a standalone output, not a carousel slide. Download it on its own with “Download slide”.'});
   if(car.length>1){
