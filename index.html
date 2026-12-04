@@ -19,6 +19,8 @@ body{background:var(--bg);color:var(--fg);font-family:var(--ui);font-stretch:87.
 .header-banner h2{color:#FFFFFF;font-size:24px;font-weight:700;margin:4px 0 0;line-height:1.25;text-transform:none;letter-spacing:0}
 .bar{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:flex-end;padding-bottom:24px;border-bottom:1px solid var(--line)}
 .bar .src{flex:1 1 300px;min-width:0}
+.bar .thm{flex:0 1 300px;min-width:0}
+.sw{display:flex;flex:0 0 auto}.sw i{width:22px;height:22px;border-radius:50%;margin-left:-6px;border:1px solid #DEE5ED;display:block}.sw i:first-child{margin-left:0}
 .acts{display:flex;flex-wrap:wrap;gap:8px}
 button,.btn{font:inherit;font-weight:600;font-size:15px;color:var(--midnight);background:var(--surface);border:1px solid var(--midnight);border-radius:var(--r);padding:11px 16px;cursor:pointer}
 button:hover{background:#E0F2FF}
@@ -80,6 +82,10 @@ input[type=range]{width:100%;accent-color:var(--midnight)}
       <label for="gsource">Carousel source <span style="font-size:12.8px;font-weight:300;color:var(--muted)">shown in the footer of every slide</span></label>
       <input type="text" id="gsource" placeholder="My report title or chart source">
     </div>
+    <div class="thm">
+      <label for="gtheme">Colour theme <span style="font-size:12.8px;font-weight:300;color:var(--muted)">from the report</span></label>
+      <div class="row" style="flex-wrap:nowrap"><select id="gtheme"></select><span class="sw" id="sw" aria-hidden="true"></span></div>
+    </div>
     <div class="acts">
       <button class="pri" id="xpng">Download slide (PNG)</button>
       <button id="xzip">All slides (ZIP)</button>
@@ -121,6 +127,31 @@ const COL={mid:'#101D40',light:'#E0F2FF',white:'#FFFFFF',cyan:'#45DEFF',blue:'#1
 const FONT={b:'700 {s}px "OECD Noto"',r:'400 {s}px "OECD Noto"',sc:'400 {s}px "OECD Noto SC"',scb:'700 {s}px "OECD Noto SC"'};
 const font=(k,s)=>FONT[k].replace('{s}',s);
 const LOGO={};
+/* Colour themes from the OECD web theme board (Themes.svg): background, highlight, text */
+const THEMES={
+  oecd:{n:'OECD default (Midnight)'},
+  plum:{n:'Plum',bg:'#591C37',hl:'#FF667A',fg:'#FFFFFF'},
+  burgundy:{n:'Burgundy',bg:'#3A0C12',hl:'#ED672D',fg:'#FFFFFF'},
+  orange:{n:'Orange',bg:'#FFDDBD',hl:'#B13B10',fg:'#4E1C1C'},
+  yellow:{n:'Yellow',bg:'#FFD15C',hl:'#BA1212',fg:'#441800'},
+  forest:{n:'Forest Green',bg:'#183F15',hl:'#C1EF71',fg:'#FFFFFF'},
+  grassy:{n:'Grassy Green',bg:'#F2FFE5',hl:'#3A8415',fg:'#20310E'},
+  turquoise:{n:'Turquoise',bg:'#00292E',hl:'#71E0D8',fg:'#F4FBFB'},
+  ocean:{n:'Ocean',bg:'#001C37',hl:'#48A7FF',fg:'#FFFFFF'},
+  sky:{n:'Sky',bg:'#D7EDFE',hl:'#1162D4',fg:'#0B2742'},
+  berry:{n:'Berry',bg:'#3A062D',hl:'#FF75AF',fg:'#FFFFFF'},
+  lilac:{n:'Lilac',bg:'#FCEEFB',hl:'#C63963',fg:'#3A062D'}
+};
+const lum=h=>{const c=[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255).map(v=>v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4));return .2126*c[0]+.7152*c[1]+.0722*c[2];};
+const contrast=(a,b)=>{const x=lum(a),y=lum(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05);};
+const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)).join(',');
+/* TH: surf = text-slide background, deep = dark band (footer under photos and charts, photo overlay) */
+let TH=null;
+function setTheme(key){const t=THEMES[key];
+  if(!t||!t.bg){TH={key:'oecd',surf:COL.mid,fg:COL.white,hl:COL.cyan,light:false,deep:COL.mid,deepFg:COL.white,lsurf:COL.light,lfg:COL.mid,lhl:COL.blue};return;}
+  const light=lum(t.bg)>.4;
+  TH={key,surf:t.bg,fg:t.fg,hl:t.hl,light,deep:light?t.fg:t.bg,deepFg:light?COL.white:t.fg,lsurf:t.bg,lfg:t.fg,lhl:t.hl};
+}
 let DRY=false;
 
 async function loadAssets(){
@@ -200,7 +231,7 @@ function placeholder(ctx,x,y,w,h,label,light){
 }
 function gradient(ctx,blockTop,strength){
   if(DRY)return;const top=Math.max(0,blockTop-380),a=Math.min(1,strength),f=Math.min(.95,Math.max(.05,(blockTop-top)/(FT-top)));
-  const g=ctx.createLinearGradient(0,top,0,FT);g.addColorStop(0,'rgba(16,29,64,0)');g.addColorStop(f,'rgba(16,29,64,'+(a*.78).toFixed(3)+')');g.addColorStop(1,'rgba(16,29,64,'+a.toFixed(3)+')');
+  const d=rgb(TH.deep),g=ctx.createLinearGradient(0,top,0,FT);g.addColorStop(0,'rgba('+d+',0)');g.addColorStop(f,'rgba('+d+','+(a*.78).toFixed(3)+')');g.addColorStop(1,'rgba('+d+','+a.toFixed(3)+')');
   ctx.fillStyle=g;ctx.fillRect(0,top,W,FT-top);
 }
 
@@ -211,10 +242,10 @@ function footer(ctx,R,S,light){
   const L=layoutText(ctx,src||'[SOURCE TO BE CONFIRMED]',{...T.src,w:750});
   if(L.n>2)R.err('Source runs to '+L.n+' lines and no longer fits the 100 px footer. Shorten it.');
   if(DRY)return;
-  ctx.fillStyle=light?COL.light:COL.mid;ctx.fillRect(0,FT,W,100);
-  if(light){ctx.fillStyle='rgba(16,29,64,0.5)';ctx.fillRect(0,FT,W,2);}
+  ctx.fillStyle=light?TH.lsurf:TH.deep;ctx.fillRect(0,FT,W,100);
+  if(light){ctx.fillStyle='rgba('+rgb(TH.lfg)+',0.5)';ctx.fillRect(0,FT,W,2);}
   drawLogo(ctx,light?'dark':'white',100,FT,200,100);
-  drawText(ctx,L,1100,FT+50-L.h/2,light?COL.mid:COL.white,null,'r');
+  drawText(ctx,L,1100,FT+50-L.h/2,light?TH.lfg:TH.deepFg,null,'r');
 }
 function drawLogo(ctx,variant,x,bandTop,w,bandH){      // uniform scaling only: height always derived from the file's ratio
   const im=LOGO[variant],h=w*im.naturalHeight/im.naturalWidth;ctx.imageSmoothingQuality='high';
@@ -244,11 +275,11 @@ function keyNumber(ctx,R,S,x,capTop,pref,col){
 }
 function leadIn(ctx,R,S){const L=lay(ctx,S,'lead','body',COLW);overflow(R,L);noStars(R,L,'text above the number');
   if(L.n)R.info('Text above the number is an addition to the Layout 7 template: it is set like the statement (Bold 60 px), 35 px above the number.');return L;}
-const pal=S=>{const light=S.o.bg==='light';return {light,bg:light?COL.light:COL.mid,fg:light?COL.mid:COL.white,hl:light?COL.blue:COL.cyan};};
+const pal=S=>{if(TH.key!=='oecd')return {light:TH.light,bg:TH.surf,fg:TH.fg,hl:TH.hl};const light=S.o.bg==='light';return {light,bg:light?COL.light:COL.mid,fg:light?COL.mid:COL.white,hl:light?COL.blue:COL.cyan};};
 function photoBelow(ctx,R,S,flow){                 // layouts 4, 7B, 8B: photo 1200 x 675 or 515, directly above the footer
   DRY=true;const rr=mkR();const b=flow(rr);DRY=R.dry;
   let ph=S.o.photoH==='675'?675:S.o.photoH==='515'?515:(b>FT-675-CLEAR||S.o._force515?515:675);
-  fill(ctx,COL.mid,0,FT);drawFill(ctx,R,S,'photo',0,FT-ph,W,ph);
+  fill(ctx,TH.surf,0,FT);drawFill(ctx,R,S,'photo',0,FT-ph,W,ph);
   const bottom=flow(R);limit(R,bottom,FT-ph-CLEAR,'Text');
   if(S.o.photoH!=='675'&&S.o.photoH!=='515')R.info('Photo height: '+ph+' px (chosen automatically).');
 }
@@ -260,41 +291,41 @@ const RENDER={
     const Tt=lay(ctx,S,'title','cover',COLW),Sb=lay(ctx,S,'subtitle','coverSub',COLW);overflow(R,Tt,Sb);noStars(R,Tt,'cover title');noStars(R,Sb,'subtitle');
     if(!Tt.n)R.err('Enter the cover title.');
     const h=Tt.h+(Sb.n?30+Sb.h:0),top=LIMIT-h;gradient(ctx,top,S.o.grad??0.9);
-    drawText(ctx,Tt,M,top,COL.white);drawText(ctx,Sb,M,top+Tt.h+30,COL.white);
+    drawText(ctx,Tt,M,top,TH.deepFg);drawText(ctx,Sb,M,top+Tt.h+30,TH.deepFg);
     if(top<M)R.err('Cover text is too tall for the slide. Shorten the title.');
     footer(ctx,R,S,false);
   },
   l1a(ctx,R,S){
-    fill(ctx,COL.mid,0,FT);
+    fill(ctx,TH.surf,0,FT);
     const Tt=lay(ctx,S,'title','title',COLW,true),B=lay(ctx,S,'body','body',COLW);overflow(R,Tt,B);noStars(R,B,'body text');
     if(!Tt.n||!B.n)R.err('Layout 1A needs a title and body text. For a statement alone use Layout 1B.');
-    let y=M;drawText(ctx,Tt,M,y,COL.white,COL.cyan);y+=Tt.h+CLEAR;
-    if(!DRY){ctx.fillStyle=COL.cyan;ctx.fillRect(M,y,75,5);}y+=5+CLEAR;
-    drawText(ctx,B,M,y,COL.white);limit(R,y+B.h,LIMIT);chars(R,B,260,'Body text');footer(ctx,R,S,false);
+    let y=M;drawText(ctx,Tt,M,y,TH.fg,TH.hl);y+=Tt.h+CLEAR;
+    if(!DRY){ctx.fillStyle=TH.hl;ctx.fillRect(M,y,75,5);}y+=5+CLEAR;
+    drawText(ctx,B,M,y,TH.fg);limit(R,y+B.h,LIMIT);chars(R,B,260,'Body text');footer(ctx,R,S,TH.light);
   },
   l1b(ctx,R,S){
-    fill(ctx,COL.mid,0,FT);const B=lay(ctx,S,'body','body',COLW);overflow(R,B);noStars(R,B,'statement');
-    if(!B.n)R.err('Enter the statement.');drawText(ctx,B,M,447,COL.white);limit(R,447+B.h,LIMIT,'Statement');chars(R,B,200,'Statement');footer(ctx,R,S,false);
+    fill(ctx,TH.surf,0,FT);const B=lay(ctx,S,'body','body',COLW);overflow(R,B);noStars(R,B,'statement');
+    if(!B.n)R.err('Enter the statement.');drawText(ctx,B,M,447,TH.fg);limit(R,447+B.h,LIMIT,'Statement');chars(R,B,200,'Statement');footer(ctx,R,S,TH.light);
   },
   l2(ctx,R,S){
     drawFill(ctx,R,S,'photo',0,0,W,FT);
     const Tt=lay(ctx,S,'title','title',COLW),B=lay(ctx,S,'body','body',COLW);overflow(R,Tt,B);noStars(R,Tt,'title (text over a photograph)');noStars(R,B,'text');
     if(!Tt.n&&!B.n)R.err('Enter the text.');
     const h=Tt.h+(Tt.n&&B.n?50:0)+B.h,top=LIMIT-h;gradient(ctx,top,S.o.grad??0.9);
-    drawText(ctx,Tt,M,top,COL.white);drawText(ctx,B,M,top+Tt.h+(Tt.n?50:0),COL.white);
+    drawText(ctx,Tt,M,top,TH.deepFg);drawText(ctx,B,M,top+Tt.h+(Tt.n?50:0),TH.deepFg);
     if(top<M)R.err('Text is too tall for the slide. Shorten it.');chars(R,B,260,'Text');footer(ctx,R,S,false);
   },
   l3(ctx,R,S){
-    fill(ctx,COL.mid,0,FT);const B=lay(ctx,S,'body','body',COLW);overflow(R,B);noStars(R,B,'statement');if(!B.n)R.err('Enter the statement.');
-    const top=LIMIT-B.h;drawText(ctx,B,M,top,COL.white);
+    fill(ctx,TH.surf,0,FT);const B=lay(ctx,S,'body','body',COLW);overflow(R,B);noStars(R,B,'statement');if(!B.n)R.err('Enter the statement.');
+    const top=LIMIT-B.h;drawText(ctx,B,M,top,TH.fg);
     const box=drawFit(ctx,R,S,'illu',M,M,COLW,top-CLEAR-M,'mid','Illustration');
     if(top-CLEAR-M<700)R.warn('The illustration area is under 700 px high. Keep the statement to five lines.');
     if(box&&box.h<B.h)R.warn('The illustration is smaller than the text block. Use Layout 1B instead.');
-    chars(R,B,130,'Statement');footer(ctx,R,S,false);
+    chars(R,B,130,'Statement');footer(ctx,R,S,TH.light);
   },
   l4(ctx,R,S){
     S.o._force515=!!((S.t.title||'').trim()&&(S.t.body||'').trim());
-    photoBelow(ctx,R,S,r=>{const o=titleBody(ctx,r,S,M,COLW,M,100,COL.cyan,COL.white);if(!o.Tt.n&&!o.B.n)r.err('Enter the text.');return o.bottom;});
+    photoBelow(ctx,R,S,r=>{const o=titleBody(ctx,r,S,M,COLW,M,100,TH.hl,TH.fg);if(!o.Tt.n&&!o.B.n)r.err('Enter the text.');return o.bottom;});
     footer(ctx,R,S,false);
   },
   l5(ctx,R,S){
@@ -314,9 +345,9 @@ const RENDER={
   },
   l6(ctx,R,S){
     const left=S.o.side==='left',px=left?0:735,tx=left?465+65:M;
-    fill(ctx,COL.mid,0,FT);drawFill(ctx,R,S,'photo',px,0,465,FT);
+    fill(ctx,TH.surf,0,FT);drawFill(ctx,R,S,'photo',px,0,465,FT);
     const both=(S.t.title||'').trim()&&(S.t.body||'').trim();
-    const o=titleBody(ctx,R,S,tx,558,both||(S.t.title||'').trim()?M:390,100,COL.cyan,COL.white);
+    const o=titleBody(ctx,R,S,tx,558,both||(S.t.title||'').trim()?M:390,100,TH.hl,TH.fg);
     if(!o.Tt.n&&!o.B.n)R.err('Enter the text.');limit(R,o.bottom,LIMIT);
     if(o.Tt.chars+o.B.chars>150)R.warn('Text is '+(o.Tt.chars+o.B.chars)+' characters; the guideline for this layout is about 150.');
     footer(ctx,R,S,false);
@@ -333,10 +364,10 @@ const RENDER={
   l7b(ctx,R,S){
     photoBelow(ctx,R,S,r=>{
       const Tt=lay(ctx,S,'title','title',COLW),St=lay(ctx,S,'body','body',COLW,true);overflow(r,Tt,St);noStars(r,Tt,'title of a key-number slide');
-      let y=M;if(Tt.n){drawText(ctx,Tt,M,y,COL.white);y+=Tt.h+CLEAR;if(Tt.n>1)r.warn('Title must stay on one line on Layout 7B (about 22 characters).');}
-      const Ld=leadIn(ctx,r,S);if(Ld.n){drawText(ctx,Ld,M,y,COL.white);y+=Ld.h+35;}
-      const base=keyNumber(ctx,r,S,M,y,160,COL.cyan);y=base+35;if(!St.n)r.err('Enter the statement that completes the number.');
-      drawText(ctx,St,M,y,COL.white,COL.cyan);return y+St.h;});
+      let y=M;if(Tt.n){drawText(ctx,Tt,M,y,TH.fg);y+=Tt.h+CLEAR;if(Tt.n>1)r.warn('Title must stay on one line on Layout 7B (about 22 characters).');}
+      const Ld=leadIn(ctx,r,S);if(Ld.n){drawText(ctx,Ld,M,y,TH.fg);y+=Ld.h+35;}
+      const base=keyNumber(ctx,r,S,M,y,160,TH.hl);y=base+35;if(!St.n)r.err('Enter the statement that completes the number.');
+      drawText(ctx,St,M,y,TH.fg,TH.hl);return y+St.h;});
     footer(ctx,R,S,false);
   },
   l7c(ctx,R,S){
@@ -354,39 +385,39 @@ const RENDER={
   },
   l8b(ctx,R,S){
     photoBelow(ctx,R,S,r=>{
-      const p=pal({o:{}});let y=quote(ctx,r,S,p)+CLEAR;const nm=(S.t.name||'').trim(),ro=(S.t.role||'').trim();
+      const p={light:false,bg:TH.surf,fg:TH.fg,hl:TH.hl};let y=quote(ctx,r,S,p)+CLEAR;const nm=(S.t.name||'').trim(),ro=(S.t.role||'').trim();
       if(!nm){r.err('A quote needs its attribution: enter the name.');return y;}
       ctx.font=font('b',40);const a=nm+(ro?', ':''),aw=ctx.measureText(a).width;ctx.font=font('r',40);const bw=ctx.measureText(ro).width;
       if(aw+bw>COLW)r.err('Name and role do not fit on one line. Use Layout 8A.');
-      if(!DRY){const base=y+(52-(ASC+DESC)*40)/2+ASC*40;ctx.textAlign='left';ctx.textBaseline='alphabetic';ctx.fillStyle=COL.white;ctx.font=font('b',40);ctx.fillText(a,M,base);ctx.font=font('r',40);ctx.fillText(ro,M+aw,base);}
+      if(!DRY){const base=y+(52-(ASC+DESC)*40)/2+ASC*40;ctx.textAlign='left';ctx.textBaseline='alphabetic';ctx.fillStyle=TH.fg;ctx.font=font('b',40);ctx.fillText(a,M,base);ctx.font=font('r',40);ctx.fillText(ro,M+aw,base);}
       return y+52;});
     footer(ctx,R,S,false);
   },
   outro(ctx,R,S){
-    fill(ctx,COL.mid,0,H);if(DRY)return;
-    drawLogo(ctx,'white',(W-420)/2,345,420,null);
+    fill(ctx,TH.surf,0,H);if(DRY)return;
+    drawLogo(ctx,TH.light?'dark':'white',(W-420)/2,345,420,null);
     ctx.font=font('b',80);ctx.textBaseline='alphabetic';ctx.textAlign='left';
     const parts=[['Discover',1],[' | ',0],['Learn',1],[' | ',0],['Share',1]],tw=parts.reduce((a,p)=>a+ctx.measureText(p[0]).width,0);
     const base=t=>t+(96-(ASC+DESC)*80)/2+ASC*80;let x=(W-tw)/2;
-    parts.forEach(p=>{ctx.fillStyle=p[1]?COL.cyan:COL.white;ctx.fillText(p[0],x,base(750));x+=ctx.measureText(p[0]).width;});
-    ctx.fillStyle=COL.white;ctx.textAlign='center';ctx.fillText('oecd.org',W/2,base(895));
+    parts.forEach(p=>{ctx.fillStyle=p[1]?TH.hl:TH.fg;ctx.fillText(p[0],x,base(750));x+=ctx.measureText(p[0]).width;});
+    ctx.fillStyle=TH.fg;ctx.textAlign='center';ctx.fillText('oecd.org',W/2,base(895));
   },
   event(ctx,R,S){
     if(S.o.collage==='yes'){const smallLeft=S.o.collageSide!=='right';
       drawFill(ctx,R,S,'photo2',smallLeft?0:800,0,400,900);drawFill(ctx,R,S,'photo',smallLeft?400:0,0,800,900);
       R.info('Collage: check that every face survives the narrow 400 × 900 crop. If not, use one photograph.');}
     else drawFill(ctx,R,S,'photo',0,0,W,900);
-    fill(ctx,COL.mid,900,H);if(!DRY){ctx.fillStyle=COL.cyan;ctx.fillRect(100,940,120,14);}
+    fill(ctx,TH.surf,900,H);if(!DRY){ctx.fillStyle=TH.hl;ctx.fillRect(100,940,120,14);}
     const Tt=layoutText(ctx,(S.t.title||'').trim()||'[EVENT TITLE TO BE CONFIRMED]',{...T.eTitle,w:1000});overflow(R,Tt);noStars(R,Tt,'event title');
     if(!(S.t.title||'').trim())R.warn('Event title missing: placeholder shown.');
     if(Tt.n>3)R.err('Event title runs to '+Tt.n+' lines; three at most. Shorten it without dropping a name or title.');
-    drawText(ctx,Tt,100,1014,COL.white);
+    drawText(ctx,Tt,100,1014,TH.fg);
     const d=(S.t.date||'').trim(),pl=(S.t.place||'').trim();if(!d)R.warn('Date missing: placeholder shown.');
     const D=layoutText(ctx,(d||'[DATE TO BE CONFIRMED]')+(pl?' · '+pl:''),{...T.eDate,w:1000}),dy=1014+Tt.h+50;
-    if(D.n>1)R.err('The date line must stay on one line.');drawText(ctx,D,100,dy,COL.white);
+    if(D.n>1)R.err('The date line must stay on one line.');drawText(ctx,D,100,dy,TH.fg);
     if(dy+D.h>1370.5)R.err('The date line ends below y = 1370 px. Shorten the title.');
     if(d&&!/^\d{1,2} \p{L}+ \d{4}$/u.test(d))R.info('Date format: day, month in full, year (30 October 2024).');
-    if(!DRY)drawLogo(ctx,'white',100,1400,200,100);
+    if(!DRY)drawLogo(ctx,TH.light?'dark':'white',100,1400,200,100);
   }
 };
 function quote(ctx,R,S,p){
@@ -400,7 +431,7 @@ function quote(ctx,R,S,p){
 }
 function mkR(dry){const R={issues:[],regions:[],dry:!!dry};['err','warn','info'].forEach(l=>R[l]=m=>{if(!R.issues.some(i=>i.m===m))R.issues.push({l,m});});return R;}
 function renderSlide(S,canvas,dry){
-  const ctx=canvas.getContext('2d'),R=mkR(dry);DRY=!!dry;
+  const ctx=canvas.getContext('2d'),R=mkR(dry);DRY=!!dry;setTheme(state.theme);
   if(!dry){ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,W,H);}
   RENDER[S.layout](ctx,R,S);DRY=false;return R;
 }
@@ -434,7 +465,7 @@ const hasFooter=l=>l!=='outro'&&l!=='event';
 /* ============ State ============ */
 let uid=1;
 const mk=(layout,t={},o={})=>({id:uid++,layout,t:{...t},o:{...o},img:{}});
-let state={source:'',cur:0,slides:[
+let state={source:'',theme:'oecd',cur:0,slides:[
   mk('cover',{title:'Example cover title of the publication',subtitle:'Example subtitle'}),
   mk('l1a',{title:'Example title with *highlighted words*',body:'Example body text. Replace it with one clear idea from the publication.'}),
   mk('l7a',{title:'Example topic',number:'00%',body:'example statement that *completes the number*',context:'Example context line with one supporting fact.'}),
@@ -447,7 +478,14 @@ let lastR=mkR();
 function h(tag,attrs,...kids){const e=document.createElement(tag);for(const k in attrs||{}){const v=attrs[k];if(k==='class')e.className=v;else if(k.startsWith('on'))e.addEventListener(k.slice(2),v);else if(v!==false&&v!=null)e.setAttribute(k,v===true?'':v);}kids.flat().forEach(c=>c!=null&&e.append(c));return e;}
 
 function carouselIssues(){
-  const out=[],s=state.slides,n=s.length,car=s.filter(x=>x.layout!=='event');
+  const out=[];
+  if(state.theme!=='oecd'){const t=THEMES[state.theme];setTheme(state.theme);
+    out.push({l:'info',m:'Theme '+t.n+': an extension of the skill, which defines Midnight only. Charts keep the white background and OECD chart colours.'});
+    const ch=contrast(t.hl,t.bg),cf=contrast(t.fg,t.bg);
+    if(ch<3)out.push({l:'warn',m:'Highlight on background contrast is '+ch.toFixed(1)+':1, under the 3:1 minimum for large text.'});
+    if(cf<4.5)out.push({l:'warn',m:'Text on background contrast is '+cf.toFixed(1)+':1, under 4.5:1.'});
+    if(TH.light)out.push({l:'info',m:'Light theme: text slides use the Midnight logo file with a light footer; slides with a photo or chart use a '+t.fg+' footer and photo overlay with the white logo.'});}
+  const s=state.slides,n=s.length,car=s.filter(x=>x.layout!=='event');
   if(s.some(x=>x.layout==='event')&&n>1)out.push({l:'info',m:'The event image is a standalone output, not a carousel slide. Download it on its own with “Download slide”.'});
   if(car.length>1){
     if(car[0].layout!=='cover')out.push({l:'warn',m:'A carousel opens with the cover slide.'});
@@ -487,7 +525,7 @@ function buildForm(){
   $('bup').disabled=state.cur===0;$('bdn').disabled=state.cur===state.slides.length-1;$('bdel').disabled=state.slides.length<2;
   if(!L.f.length)box.append(h('p',{class:'hint'},'The outro is fixed: white logo, “Discover | Learn | Share”, oecd.org. Nothing to fill in.'));
   L.f.forEach(f=>{
-    if(f.when&&!f.when(S))return;if(f.k==='collageSide'&&S.o.collage!=='yes')return;
+    if(f.when&&!f.when(S))return;if(f.k==='collageSide'&&S.o.collage!=='yes')return;if(f.k==='bg'&&state.theme!=='oecd')return;
     const id='f_'+f.k;
     if(f.type==='text'||f.type==='line'){
       const cnt=h('span',{});const upd=()=>{const n=(S.t[f.k]||'').replace(/\*/g,'').length;cnt.textContent=f.max?n+' / ~'+f.max:'';cnt.className=f.max&&n>f.max?'over':'';};
@@ -571,14 +609,14 @@ $('xzip').onclick=e=>busy(e.target,async()=>{const files=[];for(let i=0;i<state.
   await save(makeZip(files),'oecd-carousel.zip');const n=errNote(state.slides);if(n)toast('Exported.'+n);});
 $('xpdf').onclick=e=>busy(e.target,async()=>{const js=[];for(const S of state.slides)js.push(await u8(await slideBlob(S,'image/jpeg',0.95)));
   await save(makePdf(js),'oecd-carousel.pdf');const n=errNote(state.slides);if(n)toast('Exported.'+n);});
-$('psave').onclick=()=>save(new Blob([JSON.stringify({app:'oecd-carousel-composer',v:1,source:state.source,slides:state.slides},(k,v)=>k==='el'||k[0]==='_'?undefined:v)],{type:'application/json'}),'oecd-carousel-project.json');
+$('psave').onclick=()=>save(new Blob([JSON.stringify({app:'oecd-carousel-composer',v:1,source:state.source,theme:state.theme,slides:state.slides},(k,v)=>k==='el'||k[0]==='_'?undefined:v)],{type:'application/json'}),'oecd-carousel-project.json');
 $('popen').onclick=()=>$('pfile').click();
 $('pfile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{
   const d=JSON.parse(await f.text());if(d.app!=='oecd-carousel-composer'||!Array.isArray(d.slides)||!d.slides.length)throw 0;const slides=[];
   for(const s of d.slides){if(!LAYOUTS[s.layout])continue;const S=mk(s.layout,s.t,s.o);
     for(const k of ['photo','photo2','illu','chart']){const I=s.img&&s.img[k];if(I&&typeof I.src==='string'&&/^data:image\//.test(I.src)){try{S.img[k]={src:I.src,el:await loadImg(I.src),fx:+I.fx||0,fy:+I.fy||0,z:Math.min(3,Math.max(1,+I.z||1)),name:String(I.name||'')};}catch(x){}}}
     slides.push(S);}
-  if(!slides.length)throw 0;state={source:String(d.source||''),cur:0,slides};$('gsource').value=state.source;buildForm();drawAll();toast('Project opened.');
+  if(!slides.length)throw 0;state={source:String(d.source||''),theme:THEMES[d.theme]?d.theme:'oecd',cur:0,slides};$('gsource').value=state.source;$('gtheme').value=state.theme;showSw();buildForm();drawAll();toast('Project opened.');
 }catch(x){toast('That file is not a Carousel Composer project.');}};
 
 /* ============ Slide management ============ */
@@ -588,6 +626,9 @@ $('bdel').onclick=()=>{if(state.slides.length<2)return;state.slides.splice(state
 const move=d=>{const i=state.cur,j=i+d;if(j<0||j>=state.slides.length)return;[state.slides[i],state.slides[j]]=[state.slides[j],state.slides[i]];state.cur=j;buildForm();drawAll();};
 $('bup').onclick=()=>move(-1);$('bdn').onclick=()=>move(1);
 $('gsource').addEventListener('input',e=>{state.source=e.target.value;draw();drawAllSoon();});
+function showSw(){const t=THEMES[state.theme],c=t.bg?[t.bg,t.hl,t.fg]:['#101D40','#45DEFF','#FFFFFF'],sw=$('sw');sw.textContent='';c.forEach(x=>{const i=document.createElement('i');i.style.background=x;sw.append(i);});}
+(function(){const g=$('gtheme');for(const k in THEMES)g.append(h('option',{value:k},THEMES[k].n));g.value=state.theme;showSw();
+  g.addEventListener('change',()=>{state.theme=g.value;showSw();buildForm();drawAll();});})();
 (function(){const s=$('layout'),groups={};for(const k in LAYOUTS){const L=LAYOUTS[k];(groups[L.g]=groups[L.g]||h('optgroup',{label:L.g})).append(h('option',{value:k},L.n));}
   Object.values(groups).forEach(g=>s.append(g));s.addEventListener('change',()=>{const S=cur();S.layout=s.value;delete S.o.bg;delete S.o.photoH;buildForm();drawAll();});})();
 
