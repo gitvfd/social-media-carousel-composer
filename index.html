@@ -147,6 +147,7 @@ const contrast=(a,b)=>{const x=lum(a),y=lum(b);return (Math.max(x,y)+.05)/(Math.
 const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)).join(',');
 /* TH: surf = text-slide background, deep = dark band (footer under photos and charts, photo overlay) */
 let TH=null;
+const GMAX=0.5,GDEF=0.45;   // gradient opacity at the bottom edge: capped at half the former maximum (design team)
 function setTheme(key){const t=THEMES[key];
   if(!t||!t.bg){TH={key:'oecd',surf:COL.mid,fg:COL.white,hl:COL.cyan,light:false,deep:COL.mid,deepFg:COL.white,lsurf:COL.light,lfg:COL.mid,lhl:COL.blue};return;}
   const light=lum(t.bg)>.4;
@@ -231,7 +232,7 @@ function placeholder(ctx,x,y,w,h,label,light){
 }
 function gradient(ctx,blockTop,strength){
   if(DRY)return;const top=Math.max(0,blockTop-380),a=Math.min(1,strength),f=Math.min(.95,Math.max(.05,(blockTop-top)/(FT-top)));
-  const d=rgb(TH.deep),g=ctx.createLinearGradient(0,top,0,FT);g.addColorStop(0,'rgba('+d+',0)');g.addColorStop(f,'rgba('+d+','+(a*.78).toFixed(3)+')');g.addColorStop(1,'rgba('+d+','+a.toFixed(3)+')');
+  const d=rgb(COL.mid),g=ctx.createLinearGradient(0,top,0,FT);g.addColorStop(0,'rgba('+d+',0)');g.addColorStop(f,'rgba('+d+','+(a*.78).toFixed(3)+')');g.addColorStop(1,'rgba('+d+','+a.toFixed(3)+')');
   ctx.fillStyle=g;ctx.fillRect(0,top,W,FT-top);
 }
 
@@ -244,7 +245,7 @@ function footer(ctx,R,S,light){
   if(L.n>2)R.err('Source runs to '+L.n+' lines and no longer fits the 100 px footer. Shorten it.');
   if(DRY)return;
   ctx.fillStyle=light?TH.lsurf:TH.deep;ctx.fillRect(0,FT,W,100);
-  if(light){ctx.fillStyle='rgba('+rgb(TH.lfg)+',0.5)';ctx.fillRect(0,FT,W,2);}
+  ctx.fillStyle=light?'rgba(16,29,64,0.15)':'rgba(255,255,255,0.15)';ctx.fillRect(0,FT,W,1);   // 1 px footer top border on every footer (design team)
   drawLogo(ctx,light?'dark':'white',100,FT,200,100);
   drawText(ctx,L,1100,FT+50-L.h/2,light?TH.lfg:TH.deepFg,null,'r');
 }
@@ -291,8 +292,8 @@ const RENDER={
     drawFill(ctx,R,S,'photo',0,0,W,FT);
     const Tt=lay(ctx,S,'title','cover',COLW),Sb=lay(ctx,S,'subtitle','coverSub',COLW);overflow(R,Tt,Sb);noStars(R,Tt,'cover title');noStars(R,Sb,'subtitle');
     if(!Tt.n)R.err('Enter the cover title.');
-    const h=Tt.h+(Sb.n?30+Sb.h:0),top=LIMIT-h;gradient(ctx,top,S.o.grad??0.9);
-    drawText(ctx,Tt,M,top,TH.deepFg);drawText(ctx,Sb,M,top+Tt.h+30,TH.deepFg);
+    const h=Tt.h+(Sb.n?30+Sb.h:0),top=LIMIT-h;gradient(ctx,top,Math.min(GMAX,S.o.grad??GDEF));
+    drawText(ctx,Tt,M,top,COL.white);drawText(ctx,Sb,M,top+Tt.h+30,COL.white);
     if(top<M)R.err('Cover text is too tall for the slide. Shorten the title.');
     footer(ctx,R,S,false);
   },
@@ -312,8 +313,8 @@ const RENDER={
     drawFill(ctx,R,S,'photo',0,0,W,FT);
     const Tt=lay(ctx,S,'title','title',COLW),B=lay(ctx,S,'body','body',COLW);overflow(R,Tt,B);noStars(R,Tt,'title (text over a photograph)');noStars(R,B,'text');
     if(!Tt.n&&!B.n)R.err('Enter the text.');
-    const h=Tt.h+(Tt.n&&B.n?50:0)+B.h,top=LIMIT-h;gradient(ctx,top,S.o.grad??0.9);
-    drawText(ctx,Tt,M,top,TH.deepFg);drawText(ctx,B,M,top+Tt.h+(Tt.n?50:0),TH.deepFg);
+    const h=Tt.h+(Tt.n&&B.n?50:0)+B.h,top=LIMIT-h;gradient(ctx,top,Math.min(GMAX,S.o.grad??GDEF));
+    drawText(ctx,Tt,M,top,COL.white);drawText(ctx,B,M,top+Tt.h+(Tt.n?50:0),COL.white);
     if(top<M)R.err('Text is too tall for the slide. Shorten it.');chars(R,B,260,'Text');footer(ctx,R,S,false);
   },
   l3(ctx,R,S){
@@ -434,7 +435,8 @@ function mkR(dry){const R={issues:[],regions:[],dry:!!dry};['err','warn','info']
 function renderSlide(S,canvas,dry){
   const ctx=canvas.getContext('2d'),R=mkR(dry);DRY=!!dry;setTheme(state.theme);
   if(!dry){ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,W,H);}
-  RENDER[S.layout](ctx,R,S);DRY=false;return R;
+  RENDER[S.layout](ctx,R,S);
+  DRY=false;return R;
 }
 
 /* ============ Layout catalogue and form fields ============ */
@@ -537,7 +539,7 @@ function buildForm(){
       const s=h('select',{id},f.opts.map(o=>h('option',{value:o[0]},o[1])));s.value=S.o[f.k]||f.opts[0][0];
       s.addEventListener('change',()=>{S.o[f.k]=s.value;buildForm();draw();});box.append(h('div',{},h('label',{for:id},f.label),s));
     }else if(f.type==='range'){
-      const r=h('input',{id,type:'range',min:'0.6',max:'1',step:'0.02'});r.value=S.o[f.k]??0.9;r.addEventListener('input',()=>{S.o[f.k]=+r.value;draw();});
+      const r=h('input',{id,type:'range',min:'0.2',max:String(GMAX),step:'0.01'});r.value=Math.min(GMAX,S.o[f.k]??GDEF);r.addEventListener('input',()=>{S.o[f.k]=+r.value;draw();});
       box.append(h('div',{},h('label',{for:id},f.label),r));
     }else if(f.type==='img'){
       const I=S.img[f.k],file=h('input',{id,type:'file',accept:f.chart?'image/png,image/svg+xml,image/jpeg':'image/*',hidden:true});
